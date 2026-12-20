@@ -4,7 +4,7 @@
 
 ## Наблюдения по данным
 
-Основные вещи, которые повлияли на фичи и валидацию (см. `scripts/eda.py`):
+Основные вещи, которые повлияли на фичи и валидацию (`scripts/eda.py`):
 
 - В `train` 3.24M показов (95k выдач, дни 0–4), в `test` 980k показов (29.4k выдач, дни 8–12). Между train и test разрыв в 3 дня.
 - Только 32.9% выдач в `train` содержат хотя бы один клик или контакт (31.3k выдач). Для pairwise/listwise ранжировщиков пустые выдачи дают нулевой градиент, поэтому при обучении ранжирующих моделей их можно отбрасывать без потери качества — это ускоряет обучение примерно в 3 раза. Для pointwise-модели и расчёта target encoding используются все 3.24M строк.
@@ -23,11 +23,11 @@
 
 ## Валидация и модели
 
-Для подбора фичей и гиперпараметров использовался временной сплит (обучение: дни 0–2, валидация: дни 3–4). Финальные предсказания строятся на 5-fold Leave-One-Day-Out CV по всем 5 дням: в каждом фолде target encoding пересчитывается строго на 4 обучающих днях.
+Для подбора фичей и гиперпараметров использовался временной сплит (обучение: дни 0–2, валидация: дни 3–4). Финальные предсказания строятся на **5-fold Leave-One-Day-Out CV** по всем 5 дням: в каждом фолде target encoding пересчитывается строго на 4 обучающих днях.
 
-Поскольку в метрике используется линейный gain (`target`), а не `2^target - 1`, во всех ранжировщиках это учтено явно (`label_gain=[0, 1, 2, 3]` в LightGBM, `ndcg_exp_gain=False` в XGBoost, `type=Base` в CatBoost).
+Поскольку в метрике используется линейный gain (`target`), а не `2^target - 1`, во всех ранжировщиках это учтено явно (`label_gain=[0, 1, 2, 3]` в LightGBM, `ndcg_exp_gain=False` в XGBoost, `type=Base` в CatBoost). Перед блендингом скоры каждой модели нормируются z-score внутри `search_id`.
 
-### Временной holdout (дни 3–4)
+### Временной holdout (дни 0–2 → дни 3–4)
 
 | Модель | Loss / схема | Val NDCG@10 |
 |---|---|---:|
@@ -40,7 +40,17 @@
 | CatBoost YetiRank | `YetiRank` (depth=7) | 0.314712 |
 | **Бленд (z-score по `search_id`)** | **6 моделей** | **0.317429** |
 
-*(Таблица с 5-fold OOF результатами будет обновлена после завершения прогона.)*
+### Финальный ансамбль: 5-fold Leave-One-Day-Out CV (все 5 дней)
+
+| Модель | OOF NDCG@10 (все 5 дней) | OOF NDCG@10 (дни 3–4) | Вес в бленде |
+|---|---:|---:|---:|
+| Baseline (`pctr`) | 0.274857 | 0.262840 | — |
+| LightGBM LambdaRank | 0.317994 | 0.327822 | 0.3159 |
+| LightGBM Multiclass (`E[target]`) | 0.318637 | 0.331643 | 0.1391 |
+| LightGBM XENDCG | 0.320178 | 0.331306 | 0.0920 |
+| XGBoost `rank:ndcg` | 0.320998 | 0.333443 | 0.1025 |
+| CatBoost YetiRank (depth=7) | 0.322526 | 0.335362 | 0.3505 |
+| **Ансамбль (5 моделей × 5 фолдов)** | **0.323967** | **0.337512** | **1.0000** |
 
 ## Структура и запуск
 
@@ -54,7 +64,7 @@
     ├── download_data.py    # загрузка данных с Яндекс.Диска в data/
     ├── eda.py              # базовый анализ данных
     ├── train_holdout.py    # проверка на сплите дни 0–2 -> дни 3–4
-    ├── train_cv_submit.py  # 5-fold LODO CV и сборка сабмита
+    ├── train_cv_submit.py  # 5-fold LODO CV обучение и сохранение предсказаний
     └── blend_and_pack.py   # блендинг сохранённых предсказаний и упаковка
 ```
 
@@ -66,14 +76,12 @@ pip install -r requirements.txt
 
 python3 scripts/download_data.py
 python3 scripts/train_cv_submit.py --tag v1 --models lgb_lambdarank lgb_xendcg xgb_ndcg cb_yetirank lgb_expected_gain
-python3 scripts/train_cv_submit.py --tag v2 --models cb_qsoftmax
-python3 scripts/blend_and_pack.py --tag final --files \
+python3 scripts/blend_and_pack.py --tag v1 --files \
     preds_v1_lgb_lambdarank.npz \
     preds_v1_lgb_xendcg.npz \
     preds_v1_xgb_ndcg.npz \
     preds_v1_cb_yetirank.npz \
-    preds_v1_lgb_expected_gain.npz \
-    preds_v2_cb_qsoftmax.npz
+    preds_v1_lgb_expected_gain.npz
 ```
 
-Итоговый упакованный файл для Stepik сохраняется в `submissions/submission_final_top10.txt`.
+Готовый упакованный файл для Stepik сохраняется в `submissions/submission_v1_top10.txt`.
