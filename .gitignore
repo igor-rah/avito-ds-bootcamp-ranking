@@ -2,6 +2,7 @@
 data/
 submissions/
 artifacts/
+catboost_info/
 *.csv
 *.csv.gz
 *.parquet
