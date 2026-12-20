@@ -1,0 +1,22 @@
+# Data & artifacts (too large for git)
+data/
+submissions/
+artifacts/
+*.csv
+*.csv.gz
+*.parquet
+*.txt
+*.pkl
+*.model
+*.cbm
+*.lgb
+*.xgb
+!requirements.txt
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+.DS_Store
