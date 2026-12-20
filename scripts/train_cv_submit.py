@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage B: 5-Fold Leave-One-Day-Out CV training, OOF blending, and packed submission generation."""
+"""5-fold Leave-One-Day-Out CV обучение моделей, блендинг и упаковка сабмита."""
 
 from __future__ import annotations
 

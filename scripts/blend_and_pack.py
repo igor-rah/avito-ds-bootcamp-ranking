@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Blend saved 5-fold OOF/test model predictions, verify CV gain, and pack for Stepik."""
+"""Блендинг сохранённых 5-fold OOF/test предсказаний и упаковка сабмита для Stepik."""
 
 from __future__ import annotations
 

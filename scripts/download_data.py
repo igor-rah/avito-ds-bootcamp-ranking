@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download dataset files from the public Yandex Disk folder with curl resume."""
+"""Загрузка датасета с публичного Яндекс.Диска через curl с докачкой."""
 
 import json
 import subprocess

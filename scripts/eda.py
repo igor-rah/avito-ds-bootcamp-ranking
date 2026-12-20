@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Quick comprehensive EDA for Avito DS Bootcamp Search Ranking."""
+"""Базовый EDA по train.csv.gz и test.csv.gz."""
 
 from pathlib import Path
 import sys

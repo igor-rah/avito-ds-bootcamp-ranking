@@ -1,4 +1,4 @@
-"""Exact NDCG@10 metric matching Avito DS Bootcamp specification."""
+"""Расчёт NDCG@k по правилам задачи (линейный gain, tie-breaking по item_id)."""
 
 from __future__ import annotations
 
@@ -13,10 +13,9 @@ def compute_ndcg_at_k(
     scores: np.ndarray,
     k: int = 10,
 ) -> float:
-    """Compute mean NDCG@k over queries with at least one positive target.
+    """Средний NDCG@k по выдачам, где есть хотя бы один таргет > 0.
 
-    Tie-breaking: higher score first; on equal scores, lexicographically smaller item_id first.
-    Discount: target / log2(i + 1) for 1-indexed position i = 1..k.
+    Сортировка внутри выдачи: score по убыванию, при равенстве — item_id по возрастанию.
     """
     df = pd.DataFrame(
         {
@@ -81,7 +80,7 @@ def compute_ndcg_fast(
     item_ids: np.ndarray | None = None,
     k: int = 10,
 ) -> float:
-    """Fast NDCG@k when rows are already contiguous by search_id."""
+    """Быстрый NDCG@k для датафрейма, уже отсортированного по search_id."""
     discounts = 1.0 / np.log2(np.arange(2, k + 2, dtype=np.float64))
     ndcgs = []
     offset = 0

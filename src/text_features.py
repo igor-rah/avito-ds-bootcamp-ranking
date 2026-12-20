@@ -1,4 +1,4 @@
-"""Fast query-title text relevance features (lexical + IDF word/char cosine)."""
+"""Текстовые признаки для пары (query, title): пересечения токенов, стеммы и TF-IDF."""
 
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ def _compute_lexical_for_unique_pairs(queries: list[str], titles: list[str]) -> 
         tok_t_prec[i] = inter / len(ts)
         tok_jaccard[i] = inter / union
 
-        # 4-char prefix stems (great for Russian morphology)
+        # 4-буквенные префиксы как грубый стемминг для русского языка
         q4 = {w[:4] if len(w) > 4 else w for w in qs}
         t4 = {w[:4] if len(w) > 4 else w for w in ts}
         inter4 = len(q4 & t4)
@@ -125,10 +125,7 @@ def _compute_lexical_for_unique_pairs(queries: list[str], titles: list[str]) -> 
 
 
 def add_text_features(df: pl.DataFrame, fit_mask: np.ndarray | None = None) -> pl.DataFrame:
-    """Compute lexical and TF-IDF (word + char_wb) cosine similarity features on (query, title).
-
-    Deduplicates unique queries, titles, and (query, title) pairs for speed.
-    """
+    """Считает лексические и TF-IDF признаки по уникальным парам (query, title)."""
     q_series = df["query"].fill_null("")
     t_series = df["title"].fill_null("")
 
@@ -150,10 +147,10 @@ def add_text_features(df: pl.DataFrame, fit_mask: np.ndarray | None = None) -> p
     u_queries = uniq_pairs["query"].fill_null("").to_list()
     u_titles = uniq_pairs["title"].fill_null("").to_list()
 
-    # 1. Lexical features on unique pairs
+    # Лексические совпадения на уникальных парах
     lex_dict = _compute_lexical_for_unique_pairs(u_queries, u_titles)
 
-    # 2. Word TF-IDF cosine similarity (captures IDF weighting of rare tokens)
+    # Word TF-IDF (обучаем словарь только на train)
     uniq_q_vocab = df.filter(pl.Series(fit_mask))["query"].fill_null("").unique().to_list() if fit_mask is not None else q_series.unique().to_list()
     uniq_t_vocab = df.filter(pl.Series(fit_mask))["title"].fill_null("").unique().to_list() if fit_mask is not None else t_series.unique().to_list()
 
@@ -189,7 +186,7 @@ def add_text_features(df: pl.DataFrame, fit_mask: np.ndarray | None = None) -> p
         ).ravel()
     del Q_w, T_w
 
-    # 3. Char n-gram TF-IDF cosine (captures Russian morphology & typos like лепучка/липучка!)
+    # Char n-gram TF-IDF (устойчив к словоформам и опечаткам)
     char_vec = TfidfVectorizer(
         lowercase=True,
         analyzer="char_wb",

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage A: Temporal holdout validation (train days 0-2, val days 3-4) across diverse rankers."""
+"""Проверка моделей на временном сплите (train: дни 0-2, val: дни 3-4)."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ from src.metrics import compute_ndcg_at_k
 
 
 def filter_active_searches(df: pl.DataFrame) -> pl.DataFrame:
-    """Keep only searches with max(target) > 0 (zero-target searches have zero ranker gradient)."""
+    """Оставляем выдачи с max(target) > 0 (пустые выдачи дают нулевой градиент в ранжировщиках)."""
     return df.filter(pl.col("target").max().over("search_id") > 0)
 
 
@@ -39,7 +39,7 @@ def get_group_lengths(df: pl.DataFrame) -> np.ndarray:
 
 
 def zscore_by_search(search_ids: np.ndarray, scores: np.ndarray) -> np.ndarray:
-    """Per-search z-score normalization for blending rankers with different scales."""
+    """Z-score нормализация скоров внутри каждого search_id перед блендингом."""
     tmp = pl.DataFrame({"search_id": search_ids, "s": scores.astype(np.float64)})
     out = tmp.select(
         (

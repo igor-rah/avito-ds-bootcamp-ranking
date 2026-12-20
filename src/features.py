@@ -1,4 +1,4 @@
-"""Feature engineering pipeline for Avito Search Ad Ranking (NDCG@10)."""
+"""Построение табличных, внутригрупповых (по search_id) признаков и LODO target encoding."""
 
 from __future__ import annotations
 
@@ -17,10 +17,10 @@ ARTIFACTS_DIR = ROOT / "artifacts"
 
 
 def _add_base_and_group_features(df: pl.DataFrame, is_test: bool) -> pl.DataFrame:
-    """Add base transformed features, adjusted user-history features, and within-search group features."""
+    """Базовые преобразования, поправка истории в test и групповые признаки внутри search_id."""
     eps = 1e-6
 
-    # Cast numeric columns defensively in case of high-null columns
+    # На test история зафиксирована перед днём 8 — убираем детерминированный сдвиг +24*(day-8)
     uih_col = pl.col("user_item_hours_since_view").cast(pl.Float64, strict=False)
     ulh_col = pl.col("user_logcat_hours_since_view").cast(pl.Float64, strict=False)
     if is_test:
@@ -208,7 +208,7 @@ def _add_base_and_group_features(df: pl.DataFrame, is_test: bool) -> pl.DataFram
 
 
 def _add_global_nontarget_aggs(train: pl.DataFrame, test: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """Scale-invariant context aggregations fit on train (and joined to both train & test)."""
+    """Контекстные агрегации без использования таргета."""
     # Category stats
     cat_agg = train.group_by("category").agg(
         pl.col("pctr").mean().cast(pl.Float32).alias("cat_mean_pctr"),
@@ -261,11 +261,7 @@ def add_oof_target_encoding(
     test: pl.DataFrame,
     fit_days: list[int] | None = None,
 ) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """Leakage-free leave-one-day-out target encoding for train, and full-fit-days TE for test.
-
-    If `fit_days` is provided (e.g. [0, 1, 2] for temporal holdout), test (and val days not in fit_days)
-    only see statistics from `fit_days`, while rows inside `fit_days` use leave-one-day-out within `fit_days`.
-    """
+    """Leave-one-day-out target encoding без утечек (для test — по всем fit_days)."""
     all_days = sorted(train["day"].unique().to_list())
     if fit_days is None:
         fit_days = all_days
@@ -375,7 +371,7 @@ def add_oof_target_encoding(
 
 
 def build_base_features(force: bool = False) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """Build and cache base + text + group + global non-target features (no target encoding yet)."""
+    """Собирает и кэширует в parquet базовые + текстовые + групповые признаки."""
     ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
     tr_path = ARTIFACTS_DIR / "base_train.parquet"
     te_path = ARTIFACTS_DIR / "base_test.parquet"
